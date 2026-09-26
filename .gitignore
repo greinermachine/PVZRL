@@ -28,6 +28,8 @@ env/
 
 # Python cache and compiled files
 __pycache__/
+.pytest_cache/
+.pytest_tmp_*/
 *.pyc
 *.pyo
 *.pyd

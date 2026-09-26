@@ -28,12 +28,12 @@ The action and observation spaces never resize with the current seed bank or liv
 - one cached legality pipeline shared by policy, coaches, diagnostics, and execution
 - tile-scoped known and runtime-probed fusion with recursive identity/reward tracking
 - additive reward components, episode metrics, TensorBoard, live status, and watchdog bundles
-- Twitch EventSub Streamer Mode V1 with strict FIFO commands, intervention-aware PPO, masked behavior cloning, autonomous evaluations, and protected BASELINE/CURRENT/BEST checkpoints
+- Twitch EventSub / YouTube Live Chat Streamer Mode V1 with strict FIFO commands, intervention-aware PPO, masked behavior cloning, autonomous evaluations, and protected BASELINE/CURRENT/BEST checkpoints
 - a Tk control center for Generalist train/resume/eval, first-class Streamer V1, runs/models, diagnostics, settings, and explicitly separate local coach tools
 - localhost-only Unity bridge with bounded request ownership/deadlines and reset/UI operations
 - bridge-free Python tests, deterministic C# lifecycle harness, and synthetic benchmarks
 
-Streamer Mode is a read-only Twitch input integration, not a hosted service or public game endpoint. The game bridge still binds to `127.0.0.1` by default.
+Streamer Mode is a read-only Twitch/YouTube input integration, not a hosted service or public game endpoint. The game bridge still binds to `127.0.0.1` by default.
 
 ## Requirements
 
@@ -114,9 +114,11 @@ python .\python\train_ppo.py `
 
 Evaluation performs masked inference and Adventure progression orchestration; it does not update or overwrite the source model.
 
+Every evaluation also writes a collision-free `evaluations/<evaluation-id>/` directory with append-only episode JSONL, a versioned aggregate summary, exact checkpoint identity, and policy-versus-infrastructure termination labels. See [Adventure evaluation and runtime observability](docs/EVALUATION_AND_OBSERVABILITY.md) for single-level/sweep setup, metric definitions, checkpoint comparison, and live-status schema v2.
+
 ## Streamer Mode V1
 
-Streamer Mode layers Twitch-controlled interventions and behavior cloning onto the same Adventure Generalist trainer and evaluator. It uses Twitch EventSub WebSocket `channel.chat.message`, a bounded FIFO with one opportunity every two seconds, and the canonical action/mask/fusion path. Viewer transitions change the game and enter the bounded demonstration dataset, but never masquerade as policy actions in the PPO rollout.
+Streamer Mode layers viewer-controlled interventions and behavior cloning onto the same Adventure Generalist trainer and evaluator. A single source-neutral runtime accepts Twitch EventSub, YouTube Live Chat, or deterministic local input, then uses the same bounded FIFO, two-second opportunity cadence, and canonical action/mask/fusion path. Viewer transitions change the game and enter the bounded demonstration dataset, but never masquerade as policy actions in the PPO rollout.
 
 After training a v2 baseline, copy/edit the full-Adventure environment-variable-name example and set the real Twitch values only in the process environment:
 
@@ -139,9 +141,9 @@ Read [Streamer Mode V1](docs/STREAMER_MODE.md) for authentication, commands, pri
 python .\python\pvzrl_gui.py --live-status-path runs\live_status.json
 ```
 
-The Tk control center has persistent pages for Dashboard, Training, Evaluation, Streamer, Runs & Models, Diagnostics, Local Coach, and Settings. Training, evaluation, and Streamer V1 forms validate before launch and show the exact backend command. Runs & Models indexes metadata and artifact provenance for an explicit operator selection; it never silently chooses a "latest" model. Streamer shows phase, queue/outcome counters, PPO/BC state, model roles, Adventure state, redacted Twitch health, and privacy-safe event history.
+The Tk control center has persistent pages for Dashboard, Training, Evaluation, Streamer, Runs & Models, Diagnostics, Local Coach, and Settings. Training, evaluation, and Streamer V1 forms validate before launch and show the exact backend command. Runs & Models indexes metadata and artifact provenance for an explicit operator selection; it never silently chooses a "latest" model. Streamer selects Twitch, YouTube, or mock input and shows phase, queue/outcome counters, PPO/BC state, model roles, Adventure state, redacted platform health, and privacy-safe event history.
 
-The GUI is generalized around the fixed 6-row x 10-column, 14-slot Full-Adventure contract. It launches `train_ppo.py` child processes and reads canonical status/artifacts; it does not call the bridge directly or create another gameplay truth. Twitch fields store environment-variable names and readiness only. Credential values are never displayed or saved. The local assisted/crowd-coach page is a separate legacy-compatible local input surface, not Streamer V1.
+The GUI is generalized around the fixed 6-row x 10-column, 14-slot Full-Adventure contract. It launches `train_ppo.py` child processes and reads canonical status/artifacts; it does not call the bridge directly or create another gameplay truth. Twitch and YouTube fields store environment-variable names and readiness only. Credential values are never displayed or saved. The local assisted/crowd-coach page is a separate legacy-compatible local input surface, not Streamer V1.
 
 See [GUI control center](docs/GUI.md) for page ownership, launch workflows, compatibility checks, artifact provenance, lifecycle behavior, and status-source details.
 
@@ -151,7 +153,7 @@ See [GUI control center](docs/GUI.md) for page ownership, launch workflows, comp
 flowchart LR
     CLI["Generalist CLI / JSON"] --> Resolver["ConfigResolver"]
     Resolver --> Runner["train_ppo"]
-    Twitch["Twitch EventSub / mock source"] --> FIFO["strict parser + bounded FIFO"]
+    Sources["Twitch / YouTube / mock source"] --> FIFO["strict parser + bounded FIFO"]
     FIFO --> Runner
     Runner --> PPO["AdventureGeneralistTrainingEnv / evaluation"]
     PPO --> Env["PvZMaskedPPOEnv + PvZGymEnv"]
@@ -167,20 +169,16 @@ flowchart LR
 
 | Path | Purpose |
 | --- | --- |
-| `python/train_ppo.py` | CLI/config resolution, training, resume, evaluation, artifacts |
-| `python/pvzrl_adventure_generalist.py` | Generalist training wrapper and curriculum effects |
-| `python/pvzrl_generalist_progression.py` | Pure frontier/replay/unlock reducer |
-| `python/pvzrl_adventure.py` | Adventure evaluation, transitions, timeout, status |
-| `python/pvzrl_env.py` | Bridge client, base environment, execution/reset boundary |
-| `python/pvzrl_sb3.py` | Gymnasium/MaskablePPO adapter |
-| `python/pvzrl_streamer.py`, `python/pvzrl_streamer_ppo.py` | Streamer cycles/checkpoint roles and intervention-aware PPO + BC |
-| `python/pvzrl_twitch.py`, `python/pvzrl_streamer_source.py` | EventSub WebSocket and source-neutral command input |
-| `python/pvzrl_stream_commands.py`, `python/pvzrl_stream_actions.py` | Strict FIFO commands and canonical current-state action resolution |
-| `python/pvzrl_demonstrations.py`, `python/pvzrl_streamer_logging.py` | Bounded learning records and privacy-safe compact events |
-| `python/pvzrl_action_space.py`, `python/pvzrl_actions.py` | 841-action full-Adventure contract and legality cache |
-| `python/pvzrl_observation_*.py`, `python/pvzrl_seed_inventory.py` | 4,364-feature full-Adventure contract and facts |
-| `python/pvzrl_fusion.py`, `python/pvzrl_rewards.py` | Fusion and reward composition |
-| `python/pvzrl_gui*.py` | Tk control center, validated commands, bounded process/status/event handling, artifact indexing, and local coach support |
+| `python/train_ppo.py`, `python/pvzrl_env.py`, `python/pvzrl_gui.py` | Stable command launchers for training, bridge utilities, and the dashboard |
+| `python/pvzrl/core/` | Action/observation contracts, registry, lifecycle, fusion, rewards, and shared facts |
+| `python/pvzrl/runtime/` | Bridge environment, Gymnasium/MaskablePPO adapter, and telemetry |
+| `python/pvzrl/adventure/` | Generalist training wrapper, pure progression, evaluation transitions, and artifacts |
+| `python/pvzrl/coach/` | Assisted, human, and local stream-coach integrations |
+| `python/pvzrl/streamer/` | Stream sources, FIFO commands, interventions, demonstrations, PPO/BC, and cycle orchestration |
+| `python/pvzrl/gui/` | Tk control center, validated commands, process/status handling, views, and artifact indexing |
+| `python/pvzrl/cli/` | Canonical training/resume/evaluation CLI implementation |
+| `python/tests/` | Bridge-free pytest suite and contract fixtures |
+| `python/tools/` | Synthetic benchmarks and operator utilities |
 | `src/PvZRLBridge/` | MelonLoader bridge and Unity operations |
 | `configs/ppo_adventure_generalist_full_v2.json` | Canonical full-Adventure run configuration |
 | `configs/streamer_full_v2.example.json` | Safe Full-Adventure Streamer example with environment-variable names only |
@@ -195,13 +193,15 @@ python .\python\benchmark_hotpaths.py --samples 50 --rounds 5 --json-out runs\be
 python .\python\pvzrl_streamer_soak.py --duration-hours 6 --report-path runs\streamer_soak\six_hour.json
 ```
 
-The Python benchmark and Streamer soak are synthetic. They do not measure Unity, Twitch delivery, socket latency, live rollout SPS, or complete Tk rendering.
+The Python benchmark and Streamer soak are synthetic. They do not measure Unity, Twitch/YouTube delivery, network latency, live rollout SPS, or complete Tk rendering.
 
 ## Documentation
 
 - [Agent operating guide](AGENTS.md)
 - [GUI control center](docs/GUI.md)
 - [Configuration](docs/CONFIGURATION.md)
+- [Adventure evaluation and runtime observability](docs/EVALUATION_AND_OBSERVABILITY.md)
+- [Evaluation and observability engineering report](docs/EVALUATION_OBSERVABILITY_REPORT.md)
 - [Full-Adventure v2 migration and live evidence](docs/FULL_ADVENTURE_V2.md)
 - [Streamer Mode V1](docs/STREAMER_MODE.md)
 - [Removal inventory](docs/FIXED_MODE_REMOVAL_INVENTORY.md)

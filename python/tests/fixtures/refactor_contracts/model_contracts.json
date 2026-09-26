@@ -1,0 +1,22 @@
+{
+  "schema_version": 3,
+  "protected_generalist": {
+    "source_model_path": "",
+    "source_metadata_path": "",
+    "action_space_mode": "adventure_14slot_identity_full_v2",
+    "action_count": 841,
+    "max_seed_slots": 14,
+    "identity_seed_slots": true,
+    "observation_version": "adventure_14slot_identity_full_v2",
+    "action_decoder_version": "seedslot14x60_padded6x10_plus_wait_v2",
+    "decoder_wait_action": 0,
+    "placement_action_range": [1, 840],
+    "rows": 6,
+    "cols": 10,
+    "cells_per_seed_slot": 60,
+    "observation_shape": [4364],
+    "num_timesteps": 0,
+    "seed_list": ["SunFlower", "SunFlower", "Peashooter", "Peashooter"],
+    "plant_types": [1, 1, 0, 0]
+  }
+}

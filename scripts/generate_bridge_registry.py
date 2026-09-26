@@ -14,7 +14,7 @@ PYTHON_DIR = ROOT / "python"
 if str(PYTHON_DIR) not in sys.path:
     sys.path.insert(0, str(PYTHON_DIR))
 
-from pvzrl_registry import (  # noqa: E402
+from pvzrl.core.registry import (  # noqa: E402
     DEFAULT_PLANT_REGISTRY_PATH,
     PlantDefinition,
     PlantRegistry,
