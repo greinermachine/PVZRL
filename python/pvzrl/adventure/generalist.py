@@ -2033,6 +2033,10 @@ class AdventureGeneralistTrainingEnv(PvZMaskedPPOEnv):
 
     def reset(self, *, seed: Optional[int] = None, options: Optional[Dict[str, Any]] = None):  # type: ignore[override]
         self._raise_if_hard_blocked()
+        self._reset_rngs(seed)
+        if seed is not None:
+            self.curriculum.rng.seed(seed)
+            self.base.configure()
         needs_startup_validation = bool(
             self.strict_startup_validation
             and (
@@ -3184,7 +3188,7 @@ class AdventureGeneralistTrainingEnv(PvZMaskedPPOEnv):
             self.context["requested_episode_sample_source"] = "frontier"
             self.context["mastery_sample_source"] = "frontier"
             return "frontier"
-        draw = random.random() * total
+        draw = self.np_random.random() * total
         running = 0.0
         requested = "frontier"
         for name, prob in self.sample_probs.items():
@@ -3208,7 +3212,7 @@ class AdventureGeneralistTrainingEnv(PvZMaskedPPOEnv):
             weighted.append(("later_plant", max(0.0, float(getattr(self.config, "later_plant_curriculum_prob", 0.10)))))
         if bool(getattr(self.config, "enable_coach_fusion_sampling", False)):
             weighted.append(("coach_fusion", max(0.0, float(getattr(self.config, "coach_fusion_prob", 0.10)))))
-        draw = random.random()
+        draw = self.np_random.random()
         running = 0.0
         for name, probability in weighted:
             running += probability

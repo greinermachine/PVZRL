@@ -1263,13 +1263,27 @@ class PvZMaskedPPOEnv(gym.Env[np.ndarray, int]):
             )
         return bool(stale_detected)
 
+    def _reset_rngs(self, seed: Optional[int]) -> None:
+        """Seed Gymnasium and the signed-int32 Unity bridge consistently.
+
+        None preserves the existing seed/configuration and RNG streams.
+        Explicit large nonnegative Gymnasium seeds map to the low 31 bits
+        for Unity; Gymnasium retains the full seed.
+        """
+        super().reset(seed=seed)
+        if seed is not None:
+            bridge_seed = int(seed) & 0x7FFFFFFF
+            self.config.seed = bridge_seed
+            self.base.config.seed = bridge_seed
+            self.action_space.seed(seed)
+
     def reset(
         self,
         *,
         seed: Optional[int] = None,
         options: Optional[Dict[str, Any]] = None,
     ) -> Tuple[np.ndarray, Dict[str, Any]]:
-        super().reset(seed=seed)
+        self._reset_rngs(seed)
         option_reset_reason = str((options or {}).get("reset_reason") or "")
         reset_reason = option_reset_reason or self._next_reset_reason
         reset_requires_seed_flow = bool(self._reset_requires_seed_flow_next)
@@ -3660,7 +3674,15 @@ class PvZMaskedPPOEnv(gym.Env[np.ndarray, int]):
 
         values.extend(adventure_identity_features(observation, self.action_spec.max_seed_slots))
 
-        return np.asarray(values, dtype=np.float32)
+        encoded = np.asarray(values, dtype=np.float32)
+        if encoded.shape != self.observation_space.shape:
+            raise ValueError(
+                f"Observation shape mismatch: expected {self.observation_space.shape}, "
+                f"got {encoded.shape}"
+            )
+        if not np.isfinite(encoded).all():
+            raise ValueError("Non-finite values in encoded PvZ observation")
+        return encoded
 
     @staticmethod
     def _clip(value: float) -> float:

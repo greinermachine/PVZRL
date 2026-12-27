@@ -214,6 +214,6 @@ def structural_adventure_identity_mask(
     mask[ADVENTURE_IDENTITY_WAIT_ACTION] = True
     for slot_index in range(slots):
         start = 1 + slot_index * CELLS_PER_SLOT
-        for action in range(start, start + CELLS_PER_SLOT):
+        for action in range(start, start + int(rows) * DEFAULT_COLS):
             mask[action] = True
     return mask
